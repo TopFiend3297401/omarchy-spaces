@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "jamie.spaces",
+  "name": "Spaces",
+  "version": "1.0.0",
+  "author": "Jamie Dean",
+  "license": "MIT",
+  "description": "macOS-style Mission Control for Omarchy: every workspace as a card, with live window thumbnails",
+  "kinds": ["overlay"],
+  "keepLoaded": true,
+  "entryPoints": { "overlay": "Spaces.qml" }
+}
