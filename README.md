@@ -48,10 +48,24 @@ hl.gesture({ fingers = 3, direction = "up",
   action = function() hl.dispatch(hl.dsp.exec_cmd(spaces)) end })
 hl.gesture({ fingers = 4, direction = "up",
   action = function() hl.dispatch(hl.dsp.exec_cmd(spaces)) end })
+
+-- Swipe DOWN to close, the way macOS does. Harmless when nothing is open:
+-- hiding a plugin that is not showing is a no-op.
+local close_spaces = "omarchy-shell shell hide jamie.spaces"
+
+hl.gesture({ fingers = 3, direction = "down",
+  action = function() hl.dispatch(hl.dsp.exec_cmd(close_spaces)) end })
+hl.gesture({ fingers = 4, direction = "down",
+  action = function() hl.dispatch(hl.dsp.exec_cmd(close_spaces)) end })
 ```
 
 > Three **and** four fingers, because macOS accepts either. They don't clash — gestures only
 > collide when they share a finger count *and* an axis.
+>
+> **`up` and `down` are separate axes**, so binding both at the same finger count is fine.
+> (`left`, `right` and `horizontal` are *not* — those three all collapse into one axis, and two
+> gestures with the same finger count there is a hard error: *"Gesture will be overshadowed by a
+> previous gesture"*. Verify with `hyprctl configerrors`, which is where that surfaces.)
 
 Or bind a key instead, in `~/.config/hypr/bindings.lua`:
 
@@ -69,12 +83,11 @@ Reload with `hyprctl reload`, and check it's clean with `hyprctl configerrors`.
 | **Click a window** | focus that window, wherever it is |
 | **`1`–`9`** | jump straight to that workspace |
 | **arrow keys** | move the selection |
-| **`enter`** | switch to the selected space |
-| **`esc`** or click the backdrop | close |
+| **`enter`** or **`space`** | switch to the selected space |
+| **swipe down**, **`esc`**, or click the backdrop | close |
 
-Swiping up again also closes it — the binding above is `toggle`. macOS closes Mission Control
-with a swipe *down*, which isn't available here: up and down collapse to a single axis in
-Hyprland's gesture system, so a 3-finger-down gesture would clash with the 3-finger-up one.
+Swiping up again also closes it — the binding above is `toggle` — so swipe-down is a convenience,
+not the only way out.
 
 ## How it works
 
@@ -98,6 +111,13 @@ your Omarchy theme live, with no configuration and no file watching of its own.
   ```
   `hl.dsp.focus` accepts only `direction, monitor, window, urgent_or_last, last` — passing
   `address = …` is rejected outright.
+
+- ⚠️ **`HyprlandToplevel.address` has no `0x` prefix.** It is
+  `QString::number(mAddress, 16)`, so it reads `5624d1d04a80` where Hyprland's window selector
+  wants `address:0x5624d1d04a80`. Getting this wrong fails in the worst possible way:
+  `hyprctl` prints `warning: hl.focus: window not found` and **still exits 0**, so a
+  fire-and-forget `execDetached` swallows it completely and the click just appears to do nothing.
+  Normalise the prefix rather than trusting either form.
 
 - ⚠️ **`omarchy-shell shell rescanPlugins` will not reload a `keepLoaded: true` plugin that is
   already instantiated.** The Loader keeps its item, so your edits appear to do nothing. Use

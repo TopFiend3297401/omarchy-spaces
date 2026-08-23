@@ -93,10 +93,20 @@ Item {
     root.dismiss()
   }
 
+  // ⚠️ Quickshell hands out the address WITHOUT the "0x" prefix.
+  // HyprlandToplevel::addressStr() is `QString::number(mAddress, 16)`, so it
+  // reads "5624d1d04a80" where Hyprland's window selector wants
+  // "address:0x5624d1d04a80". Getting this wrong fails SILENTLY in the worst
+  // possible way: hyprctl returns `warning: hl.focus: window not found` and
+  // exit status 0, execDetached discards it, and the overlay closes anyway --
+  // so clicking a window looked exactly like clicking a window that then did
+  // nothing. Normalise rather than assume either form.
   function focusWindow(address) {
     if (!address) return
+    var addr = String(address)
+    if (addr.indexOf("0x") !== 0) addr = "0x" + addr
     Quickshell.execDetached(["hyprctl", "dispatch",
-      'hl.dsp.focus({ window = "address:' + address + '" })'])
+      'hl.dsp.focus({ window = "address:' + addr + '" })'])
     root.dismiss()
   }
 
@@ -136,6 +146,15 @@ Item {
         // Number keys jump straight to a workspace, the way the Super+N binds do.
         if (e.key >= Qt.Key_1 && e.key <= Qt.Key_9) {
           root.focusWorkspace(e.key - Qt.Key_0)
+          e.accepted = true
+          return
+        }
+        // Space activates the selection, same as Enter. Handled here rather
+        // than with Keys.onSpacePressed (which does not exist) and deliberately
+        // in the SAME handler as the digits, so there is one place that decides
+        // what a keypress means.
+        if (e.key === Qt.Key_Space) {
+          root.activateSelected()
           e.accepted = true
         }
       }
@@ -418,7 +437,7 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
         anchors.bottomMargin: Style.space(40)
-        text: "click a space to switch  ·  click a window to focus it  ·  1–9 jump  ·  esc close"
+        text: "click a space to switch  ·  click a window to focus it  ·  1–9 jump  ·  space / enter select  ·  swipe down or esc to close"
         color: Qt.rgba(1, 1, 1, 0.26)
         font.family: Style.font.family
         font.pixelSize: Style.font.caption
